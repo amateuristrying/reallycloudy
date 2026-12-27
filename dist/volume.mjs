@@ -145,17 +145,22 @@ function sampler(tile,model){
   }
 }
 
-export async function densityFile(seed,tile,progress=()=>{},width=384){
+export async function densityFile(seed,tile,progress=()=>{},width=384,yaw=0){
   const sample=sampler(tile,formation(seed)),side=width*5/8,dx=2.56/width
-  const origin=[-1.28+dx/2,-.8+dx/2,-.8+dx/2]
+  const cos=Math.cos(yaw),sin=Math.sin(yaw)
+  const depth=yaw?width:side
+  const origin=[-1.28+dx/2,(1-depth)*dx/2,-.8+dx/2]
   const blocks=[]
   let values=new Float32Array(512),last=performance.now()
   for(let x=0;x<width;x+=8){
-    for(let y=0;y<side;y+=8)for(let z=0;z<side;z+=8){
+    for(let y=0;y<depth;y+=8)for(let z=0;z<side;z+=8){
       let used=false
       for(let a=0;a<8;a++)for(let b=0;b<8;b++)for(let c=0;c<8;c++){
         // Blender is Z-up. Rotate the viewer's +Z toward world -Y.
-        const v=sample(origin[0]+(x+a)*dx,origin[2]+(z+c)*dx,-origin[1]-(y+b)*dx)
+        const X=origin[0]+(x+a)*dx,Z=-origin[1]-(y+b)*dx
+        const u=cos*X-sin*Z,w=sin*X+cos*Z
+        if(Math.abs(w)>.8 || Math.abs(u)>1.28)continue
+        const v=sample(u,origin[2]+(z+c)*dx,w)
         if(v>.0001){used=true;values[a*64+b*8+c]=v}
       }
       if(used){

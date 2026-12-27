@@ -8,14 +8,20 @@
 <title>reallycloudy</title>
 <link rel="icon" href="mark.svg">
 <link rel="preload" href="cumulus.webp" as="image">
-<link rel="stylesheet" href="sky.css">
-<script type="module" src="main.mjs"></script>
+<link rel="stylesheet" href="sky.css?v=3">
+<script type="module" src="main.mjs?v=3"></script>
 </head>
 <body>
 <main aria-label="Interactive cloud generator">
-  <div id="scene" role="img" aria-label="A sunlit cumulus cloud floating in a blue sky">
+  <div id="scene" role="group" aria-label="A sunlit cumulus cloud floating in a blue sky">
     <canvas id="sky"></canvas>
+    <div id="neighbors" hidden></div>
     <div id="volume"><img id="poster" alt="" src="cumulus.webp" fetchpriority="high"></div>
+  </div>
+  <div class="zoom" role="group" aria-label="Cloud zoom">
+    <button id="minus" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button id="percent" aria-live="polite" title="Reset zoom (0)" aria-label="100% zoom. Reset to 100%">100%</button>
+    <button id="plus" title="Zoom in (+)" aria-label="Zoom in" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
   </div>
   <header>
     <h1><img src="mark.svg" alt="" width="43" height="34">reallycloudy</h1>

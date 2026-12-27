@@ -1,4 +1,4 @@
-import {noiseTile,shaderSource} from './assets.mjs'
+import {noiseTile,shaderSource} from './assets.mjs?v=2'
 import {formation,size} from './formation.mjs'
 import {clamp,lerp} from './sky.mjs'
 const vertex=`#version 300 es
@@ -87,7 +87,7 @@ export async function webgl(canvas,ready,onFailure){
   if(!gl)throw Error('WebGL 2 unavailable')
   const info=gl.getExtension('WEBGL_debug_renderer_info')
   const name=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):''
-  if(/SwiftShader|llvmpipe|Software Rasterizer/i.test(name))throw Error('Using cached light maps on software GPU')
+  const software=/SwiftShader|llvmpipe|Software Rasterizer/i.test(name)
   const [source,noise]=await Promise.all([shaderSource(),noiseTile()])
   const ray=program(gl,cloudTypes+source+march)
   const resolve=program(gl,composite)
@@ -114,12 +114,12 @@ export async function webgl(canvas,ready,onFailure){
     return {width,height,texture,frame}
   }
   const mobile=matchMedia('(pointer:coarse)').matches
-  const highWidth=8*Math.round(clamp(document.querySelector('#volume').clientWidth*devicePixelRatio,960,mobile?1280:1776)/8)
-  const quick=buffer(mobile?448:576),fine=[buffer(highWidth),buffer(highWidth)]
+  const highWidth=software?512:8*Math.round(clamp(document.querySelector('#volume').clientWidth*devicePixelRatio,960,mobile?1280:1776)/8)
+  const quick=buffer(software?216:mobile?448:576),fine=[buffer(highWidth),buffer(highWidth)]
   canvas.width=highWidth;canvas.height=highWidth*5/8
   let state,seed=-1,lastImage=null,pass=0,waiting=0,scheduled=0,changed=0
   let sync,preview=false,dead=false
-  const passes=mobile?4:6
+  const passes=software?2:mobile?4:6
   function show(image){
     resolve.use()
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
@@ -157,6 +157,7 @@ export async function webgl(canvas,ready,onFailure){
     gl.viewport(0,0,dst.width,dst.height)
     gl.bindTexture(gl.TEXTURE_2D,fine[1-pass%2].texture)
     gl.uniform3fv(ray.sun,light(state))
+    gl.uniform2f(ray.orbit,Math.cos(state.yaw),Math.sin(state.yaw))
     gl.uniform1i(ray.fast,fast)
     gl.uniform1f(ray.pass,pass)
     gl.drawArrays(gl.TRIANGLES,0,3)
@@ -174,7 +175,7 @@ export async function webgl(canvas,ready,onFailure){
   function update(next,force=false){
     if(dead)return
     const fresh=seed!==next.seed
-    const moved=!state || next.orb!==state.orb || (next.orb>0 && (state.x!==next.x || state.y!==next.y))
+    const moved=!state || next.yaw!==state.yaw || next.orb!==state.orb || (next.orb>0 && (state.x!==next.x || state.y!==next.y))
     state={...next}
     if(fresh){
       seed=state.seed
@@ -189,15 +190,21 @@ export async function webgl(canvas,ready,onFailure){
       schedule()
     }else if(lastImage)show(lastImage)
   }
-  return {update,get settled(){return pass>=passes},type:'volume'}
+  function hit(u,v){
+    const rgba=new Uint8Array(4)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    gl.readPixels(Math.floor(u*canvas.width),Math.floor((1-v)*canvas.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+    return rgba[3]>8
+  }
+  return {update,hit,get settled(){return pass>=passes},type:'volume'}
 }
 
 // CPU fallback. These paired light probes were integrated offline with
 // the same density field and ray equations as the live renderer.
 export const probes=[72,142,57658,3644,719,38460,5154,162]
-export function cached(canvas,ready,failed){
+export function cached(canvas,ready,failed,maxWidth=Infinity){
   const ctx=canvas.getContext('2d')
-  let state,lit,frame,loaded=0,token=0,settled=false,timer
+  let state,lit,frame,loaded=0,loading=0,settled=false,timer
   function show(s,quick){
     const {night,heat}=s
     const [x,y,z]=light(s)
@@ -236,23 +243,30 @@ export function cached(canvas,ready,failed){
   async function update(next){
     const moving=!!state && (next.night!==state.night || state.orb!==next.orb || next.x!==state.x || next.y!==state.y)
     state={...next}
-    const stamp=++token
+    if(loading===state.seed)return
+    loading=0
     clearTimeout(timer)
     if(loaded!==state.seed){
+      loading=state.seed
       settled=false
-      const img=new Image()
+      const imgId=state.seed,img=new Image()
       img.src='light/'+state.seed+'.webp'
-      try{await img.decode()}catch{if(stamp===token)failed();return}
-      if(stamp!==token)return
-      canvas.width=img.width;canvas.height=img.height
-      ctx.drawImage(img,0,0)
-      lit=ctx.getImageData(0,0,img.width,img.height)
-      frame=ctx.createImageData(img.width,img.height)
+      try{await img.decode()}catch{if(imgId===loading){loading=0;failed()}return}
+      if(imgId!==state.seed)return
+      loading=0
+      canvas.width=Math.min(maxWidth,img.width);canvas.height=canvas.width*5/8
+      ctx.drawImage(img,0,0,canvas.width,canvas.height)
+      lit=ctx.getImageData(0,0,canvas.width,canvas.height)
+      frame=ctx.createImageData(canvas.width,canvas.height)
       loaded=state.seed
     }
     if(!moving)frame.data.fill(0)
     show(state,moving)
     if(moving)timer=setTimeout(()=>{frame.data.fill(0);show(state,false)},140)
   }
-  return {update,get settled(){return settled},type:'cached'}
+  function hit(u,v){
+    if(!lit || u<0 || u>=1 || v<0 || v>=1)return false
+    return lit.data[4*(Math.floor(v*lit.height)*lit.width+Math.floor(u*lit.width))+3]>8
+  }
+  return {update,hit,get settled(){return settled},type:'cached'}
 }

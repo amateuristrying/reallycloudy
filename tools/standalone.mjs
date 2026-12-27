@@ -7,8 +7,8 @@ const uri=(file,type)=>'data:'+type+';base64,'+fs.readFileSync(dist+file).toStri
 let html=text('index.html').replaceAll('mark.svg',uri('mark.svg','image/svg+xml'))
   .replace('<link rel="preload" href="cumulus.webp" as="image">','')
   .replace('cumulus.webp',uri('cumulus.webp','image/webp'))
-  .replace('<link rel="stylesheet" href="sky.css">','<style>'+text('sky.css')+'</style>')
-  .replace('<script type="module" src="main.mjs"></script>','')
+  .replace('<link rel="stylesheet" href="sky.css?v=3">','<style>'+text('sky.css')+'</style>')
+  .replace('<script type="module" src="main.mjs?v=3"></script>','')
 let source=['formation','sky','volume','renderer','main'].map(name=>text(name+'.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
 const packed=Object.fromEntries(fs.readdirSync(dist+'light').filter(f=>f.endsWith('.webp')).map(f=>[parseInt(f),uri('light/'+f,'image/webp')]))
 source=`let embeddedTile

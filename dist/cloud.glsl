@@ -1,5 +1,6 @@
 // Signed distance to the buoyant envelope, with positive distances inside.
 float envelope(vec3 p) {
+    if(any(greaterThan(abs(p),vec3(1.28,.8,.8)))) return -.128;
     return (field(p * vec3(.390625,.625,.625) + .5) * 255. - 128.) * .001;
 }
 
@@ -37,14 +38,23 @@ float illumination(vec3 p, vec3 L, float jitter, bool fast) {
     return exp(-thickness*77.)*.54 + exp(-thickness*11.)*.35 + exp(-thickness*2.1)*.11;
 }
 
+// Inverse Y rotation keeps the density, turbulence and shadows together.
+// Both rays and the world-space light enter the same cloud coordinates.
+uniform vec2 orbit;
+vec3 localPoint(vec3 p){
+    return vec3(dot(orbit,vec2(p.x,-p.z)),p.y,dot(orbit,p.zx));
+}
+
 // Orthographic rays start on the near face. Output packs sunlight,
 // sky visibility, scattered depth and optical alpha, in premultiplied form.
 vec4 integrate(vec2 uv, vec3 L, float jitter, float stride, bool fast){
-    float z=.794 - jitter*stride;
+    L=localPoint(L);
+    float depth=dot(abs(orbit),vec2(.8,1.28));
+    float z=depth - jitter*stride;
     vec4 result=vec4(0.);
     float trans=1.;
-    for(int i=0; i<360; i++) {
-        vec3 p=vec3(uv.x,uv.y,z);
+    for(int i=0; i<560; i++) {
+        vec3 p=localPoint(vec3(uv,z));
         float shell=envelope(p);
         if(shell<-.078){
             z-=max(stride,(-shell-.062)*.76);
@@ -53,13 +63,13 @@ vec4 integrate(vec2 uv, vec3 L, float jitter, float stride, bool fast){
             if(mass>.002){
                 float a=1.-exp(-mass*stride*82.);
                 float direct=illumination(p,L,jitter,fast);
-                float sky=clamp(.46+.68*p.y+.22*p.z - .98*envelope(p+vec3(0.,.133,.04)),.02,1.);
+                float sky=clamp(.46+.68*p.y+.22*z - .98*envelope(p+localPoint(vec3(0.,.133,.04))),.02,1.);
                 result+=vec4(direct,sky,p.z+.5,1.)*(trans*a);
                 trans*=1.-a;
             }
             z-=stride;
         }
-        if(z<-.79 || trans<.006) break;
+        if(z< -depth || trans<.006) break;
     }
     return result;
 }

@@ -9,7 +9,7 @@ export async function noiseTile(){
   return tileRequest
 }
 export async function shaderSource(){
-  const r=await fetch('cloud.glsl')
+  const r=await fetch('cloud.glsl?v=2')
   if(!r.ok)throw Error('Cloud shader unavailable')
   return r.text()
 }
