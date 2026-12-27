@@ -8,8 +8,9 @@
 <title>reallycloudy</title>
 <link rel="icon" href="mark.svg">
 <link rel="preload" href="cumulus.webp" as="image">
-<link rel="stylesheet" href="sky.css?v=3">
+<link rel="stylesheet" href="sky.css?v=5">
 <script type="module" src="main.mjs?v=3"></script>
+<script type="module" src="sound.mjs?v=4"></script>
 </head>
 <body>
 <main aria-label="Interactive cloud generator">
@@ -32,6 +33,9 @@
       </a>
       <button id="download" aria-label="Download cloud" aria-expanded="false" aria-controls="exports" title="Download cloud">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg>
+      </button>
+      <button id="sound" aria-pressed="true" aria-label="Mute sound" aria-keyshortcuts="M" title="Mute sound (M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.2v13.6l-4.8-4.3H4Z"/><path class="wave" d="M15.6 9.2a4 4 0 0 1 0 5.6m2.6-8.3a7.7 7.7 0 0 1 0 11"/><path class="mute" d="m16 9.5 5 5m0-5-5 5"/></svg>
       </button>
       <div id="exports" hidden>
         <button id="full"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5-4 3 2 4-5 5 6"/></svg>Full sky <small>PNG</small></button>
